@@ -103,6 +103,213 @@ func (_c *ProtectedKVStore_DeleteKey_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// DeleteKeyByID provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) DeleteKeyByID(ctx context.Context, recordID string, activeDBClient db.Database) error {
+	ret := _mock.Called(ctx, recordID, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteKeyByID")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) error); ok {
+		r0 = returnFunc(ctx, recordID, activeDBClient)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// ProtectedKVStore_DeleteKeyByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteKeyByID'
+type ProtectedKVStore_DeleteKeyByID_Call struct {
+	*mock.Call
+}
+
+// DeleteKeyByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - recordID string
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) DeleteKeyByID(ctx interface{}, recordID interface{}, activeDBClient interface{}) *ProtectedKVStore_DeleteKeyByID_Call {
+	return &ProtectedKVStore_DeleteKeyByID_Call{Call: _e.mock.On("DeleteKeyByID", ctx, recordID, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_DeleteKeyByID_Call) Run(run func(ctx context.Context, recordID string, activeDBClient db.Database)) *ProtectedKVStore_DeleteKeyByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 db.Database
+		if args[2] != nil {
+			arg2 = args[2].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_DeleteKeyByID_Call) Return(err error) *ProtectedKVStore_DeleteKeyByID_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_DeleteKeyByID_Call) RunAndReturn(run func(ctx context.Context, recordID string, activeDBClient db.Database) error) *ProtectedKVStore_DeleteKeyByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetKey provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) GetKey(ctx context.Context, key string, activeDBClient db.Database) (models.Record, error) {
+	ret := _mock.Called(ctx, key, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetKey")
+	}
+
+	var r0 models.Record
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) (models.Record, error)); ok {
+		return returnFunc(ctx, key, activeDBClient)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) models.Record); ok {
+		r0 = returnFunc(ctx, key, activeDBClient)
+	} else {
+		r0 = ret.Get(0).(models.Record)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, db.Database) error); ok {
+		r1 = returnFunc(ctx, key, activeDBClient)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ProtectedKVStore_GetKey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetKey'
+type ProtectedKVStore_GetKey_Call struct {
+	*mock.Call
+}
+
+// GetKey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) GetKey(ctx interface{}, key interface{}, activeDBClient interface{}) *ProtectedKVStore_GetKey_Call {
+	return &ProtectedKVStore_GetKey_Call{Call: _e.mock.On("GetKey", ctx, key, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_GetKey_Call) Run(run func(ctx context.Context, key string, activeDBClient db.Database)) *ProtectedKVStore_GetKey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 db.Database
+		if args[2] != nil {
+			arg2 = args[2].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_GetKey_Call) Return(record models.Record, err error) *ProtectedKVStore_GetKey_Call {
+	_c.Call.Return(record, err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_GetKey_Call) RunAndReturn(run func(ctx context.Context, key string, activeDBClient db.Database) (models.Record, error)) *ProtectedKVStore_GetKey_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetKeyByID provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) GetKeyByID(ctx context.Context, recordID string, activeDBClient db.Database) (models.Record, error) {
+	ret := _mock.Called(ctx, recordID, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetKeyByID")
+	}
+
+	var r0 models.Record
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) (models.Record, error)); ok {
+		return returnFunc(ctx, recordID, activeDBClient)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) models.Record); ok {
+		r0 = returnFunc(ctx, recordID, activeDBClient)
+	} else {
+		r0 = ret.Get(0).(models.Record)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, db.Database) error); ok {
+		r1 = returnFunc(ctx, recordID, activeDBClient)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ProtectedKVStore_GetKeyByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetKeyByID'
+type ProtectedKVStore_GetKeyByID_Call struct {
+	*mock.Call
+}
+
+// GetKeyByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - recordID string
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) GetKeyByID(ctx interface{}, recordID interface{}, activeDBClient interface{}) *ProtectedKVStore_GetKeyByID_Call {
+	return &ProtectedKVStore_GetKeyByID_Call{Call: _e.mock.On("GetKeyByID", ctx, recordID, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_GetKeyByID_Call) Run(run func(ctx context.Context, recordID string, activeDBClient db.Database)) *ProtectedKVStore_GetKeyByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 db.Database
+		if args[2] != nil {
+			arg2 = args[2].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_GetKeyByID_Call) Return(record models.Record, err error) *ProtectedKVStore_GetKeyByID_Call {
+	_c.Call.Return(record, err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_GetKeyByID_Call) RunAndReturn(run func(ctx context.Context, recordID string, activeDBClient db.Database) (models.Record, error)) *ProtectedKVStore_GetKeyByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetValueOfKeyAtVersion provides a mock function for the type ProtectedKVStore
 func (_mock *ProtectedKVStore) GetValueOfKeyAtVersion(ctx context.Context, versionEntry models.RecordVersion, activeDBClient db.Database) ([]byte, error) {
 	ret := _mock.Called(ctx, versionEntry, activeDBClient)
@@ -331,6 +538,86 @@ func (_c *ProtectedKVStore_ListKeyVersions_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// ListKeyVersionsByID provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) ListKeyVersionsByID(ctx context.Context, recordID string, activeDBClient db.Database) (models.Record, []models.RecordVersion, error) {
+	ret := _mock.Called(ctx, recordID, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListKeyVersionsByID")
+	}
+
+	var r0 models.Record
+	var r1 []models.RecordVersion
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) (models.Record, []models.RecordVersion, error)); ok {
+		return returnFunc(ctx, recordID, activeDBClient)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, db.Database) models.Record); ok {
+		r0 = returnFunc(ctx, recordID, activeDBClient)
+	} else {
+		r0 = ret.Get(0).(models.Record)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, db.Database) []models.RecordVersion); ok {
+		r1 = returnFunc(ctx, recordID, activeDBClient)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).([]models.RecordVersion)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, db.Database) error); ok {
+		r2 = returnFunc(ctx, recordID, activeDBClient)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// ProtectedKVStore_ListKeyVersionsByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListKeyVersionsByID'
+type ProtectedKVStore_ListKeyVersionsByID_Call struct {
+	*mock.Call
+}
+
+// ListKeyVersionsByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - recordID string
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) ListKeyVersionsByID(ctx interface{}, recordID interface{}, activeDBClient interface{}) *ProtectedKVStore_ListKeyVersionsByID_Call {
+	return &ProtectedKVStore_ListKeyVersionsByID_Call{Call: _e.mock.On("ListKeyVersionsByID", ctx, recordID, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_ListKeyVersionsByID_Call) Run(run func(ctx context.Context, recordID string, activeDBClient db.Database)) *ProtectedKVStore_ListKeyVersionsByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 db.Database
+		if args[2] != nil {
+			arg2 = args[2].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_ListKeyVersionsByID_Call) Return(record models.Record, recordVersions []models.RecordVersion, err error) *ProtectedKVStore_ListKeyVersionsByID_Call {
+	_c.Call.Return(record, recordVersions, err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_ListKeyVersionsByID_Call) RunAndReturn(run func(ctx context.Context, recordID string, activeDBClient db.Database) (models.Record, []models.RecordVersion, error)) *ProtectedKVStore_ListKeyVersionsByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RecordKeyValue provides a mock function for the type ProtectedKVStore
 func (_mock *ProtectedKVStore) RecordKeyValue(ctx context.Context, key string, value []byte, timestamp time.Time, maxVersions *int, activeDBClient db.Database) (models.Record, models.RecordVersion, error) {
 	ret := _mock.Called(ctx, key, value, timestamp, maxVersions, activeDBClient)
@@ -427,6 +714,102 @@ func (_c *ProtectedKVStore_RecordKeyValue_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// RecordKeyValueByID provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) RecordKeyValueByID(ctx context.Context, recordID string, value []byte, timestamp time.Time, maxVersions *int, activeDBClient db.Database) (models.Record, models.RecordVersion, error) {
+	ret := _mock.Called(ctx, recordID, value, timestamp, maxVersions, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordKeyValueByID")
+	}
+
+	var r0 models.Record
+	var r1 models.RecordVersion
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []byte, time.Time, *int, db.Database) (models.Record, models.RecordVersion, error)); ok {
+		return returnFunc(ctx, recordID, value, timestamp, maxVersions, activeDBClient)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []byte, time.Time, *int, db.Database) models.Record); ok {
+		r0 = returnFunc(ctx, recordID, value, timestamp, maxVersions, activeDBClient)
+	} else {
+		r0 = ret.Get(0).(models.Record)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []byte, time.Time, *int, db.Database) models.RecordVersion); ok {
+		r1 = returnFunc(ctx, recordID, value, timestamp, maxVersions, activeDBClient)
+	} else {
+		r1 = ret.Get(1).(models.RecordVersion)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, []byte, time.Time, *int, db.Database) error); ok {
+		r2 = returnFunc(ctx, recordID, value, timestamp, maxVersions, activeDBClient)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// ProtectedKVStore_RecordKeyValueByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecordKeyValueByID'
+type ProtectedKVStore_RecordKeyValueByID_Call struct {
+	*mock.Call
+}
+
+// RecordKeyValueByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - recordID string
+//   - value []byte
+//   - timestamp time.Time
+//   - maxVersions *int
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) RecordKeyValueByID(ctx interface{}, recordID interface{}, value interface{}, timestamp interface{}, maxVersions interface{}, activeDBClient interface{}) *ProtectedKVStore_RecordKeyValueByID_Call {
+	return &ProtectedKVStore_RecordKeyValueByID_Call{Call: _e.mock.On("RecordKeyValueByID", ctx, recordID, value, timestamp, maxVersions, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_RecordKeyValueByID_Call) Run(run func(ctx context.Context, recordID string, value []byte, timestamp time.Time, maxVersions *int, activeDBClient db.Database)) *ProtectedKVStore_RecordKeyValueByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		var arg4 *int
+		if args[4] != nil {
+			arg4 = args[4].(*int)
+		}
+		var arg5 db.Database
+		if args[5] != nil {
+			arg5 = args[5].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_RecordKeyValueByID_Call) Return(record models.Record, recordVersion models.RecordVersion, err error) *ProtectedKVStore_RecordKeyValueByID_Call {
+	_c.Call.Return(record, recordVersion, err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_RecordKeyValueByID_Call) RunAndReturn(run func(ctx context.Context, recordID string, value []byte, timestamp time.Time, maxVersions *int, activeDBClient db.Database) (models.Record, models.RecordVersion, error)) *ProtectedKVStore_RecordKeyValueByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RenameKey provides a mock function for the type ProtectedKVStore
 func (_mock *ProtectedKVStore) RenameKey(ctx context.Context, key string, newKey string, activeDBClient db.Database) (models.Record, error) {
 	ret := _mock.Called(ctx, key, newKey, activeDBClient)
@@ -505,6 +888,84 @@ func (_c *ProtectedKVStore_RenameKey_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// RenameKeyByID provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) RenameKeyByID(ctx context.Context, recordID string, newKey string, activeDBClient db.Database) (models.Record, error) {
+	ret := _mock.Called(ctx, recordID, newKey, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RenameKeyByID")
+	}
+
+	var r0 models.Record
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, db.Database) (models.Record, error)); ok {
+		return returnFunc(ctx, recordID, newKey, activeDBClient)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, db.Database) models.Record); ok {
+		r0 = returnFunc(ctx, recordID, newKey, activeDBClient)
+	} else {
+		r0 = ret.Get(0).(models.Record)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, db.Database) error); ok {
+		r1 = returnFunc(ctx, recordID, newKey, activeDBClient)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ProtectedKVStore_RenameKeyByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenameKeyByID'
+type ProtectedKVStore_RenameKeyByID_Call struct {
+	*mock.Call
+}
+
+// RenameKeyByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - recordID string
+//   - newKey string
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) RenameKeyByID(ctx interface{}, recordID interface{}, newKey interface{}, activeDBClient interface{}) *ProtectedKVStore_RenameKeyByID_Call {
+	return &ProtectedKVStore_RenameKeyByID_Call{Call: _e.mock.On("RenameKeyByID", ctx, recordID, newKey, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_RenameKeyByID_Call) Run(run func(ctx context.Context, recordID string, newKey string, activeDBClient db.Database)) *ProtectedKVStore_RenameKeyByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 db.Database
+		if args[3] != nil {
+			arg3 = args[3].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_RenameKeyByID_Call) Return(record models.Record, err error) *ProtectedKVStore_RenameKeyByID_Call {
+	_c.Call.Return(record, err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_RenameKeyByID_Call) RunAndReturn(run func(ctx context.Context, recordID string, newKey string, activeDBClient db.Database) (models.Record, error)) *ProtectedKVStore_RenameKeyByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateMaxKeyVersions provides a mock function for the type ProtectedKVStore
 func (_mock *ProtectedKVStore) UpdateMaxKeyVersions(ctx context.Context, key string, maxVersions *int, activeDBClient db.Database) (models.Record, error) {
 	ret := _mock.Called(ctx, key, maxVersions, activeDBClient)
@@ -579,6 +1040,84 @@ func (_c *ProtectedKVStore_UpdateMaxKeyVersions_Call) Return(record models.Recor
 }
 
 func (_c *ProtectedKVStore_UpdateMaxKeyVersions_Call) RunAndReturn(run func(ctx context.Context, key string, maxVersions *int, activeDBClient db.Database) (models.Record, error)) *ProtectedKVStore_UpdateMaxKeyVersions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateMaxKeyVersionsByID provides a mock function for the type ProtectedKVStore
+func (_mock *ProtectedKVStore) UpdateMaxKeyVersionsByID(ctx context.Context, recordID string, maxVersions *int, activeDBClient db.Database) (models.Record, error) {
+	ret := _mock.Called(ctx, recordID, maxVersions, activeDBClient)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateMaxKeyVersionsByID")
+	}
+
+	var r0 models.Record
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *int, db.Database) (models.Record, error)); ok {
+		return returnFunc(ctx, recordID, maxVersions, activeDBClient)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *int, db.Database) models.Record); ok {
+		r0 = returnFunc(ctx, recordID, maxVersions, activeDBClient)
+	} else {
+		r0 = ret.Get(0).(models.Record)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *int, db.Database) error); ok {
+		r1 = returnFunc(ctx, recordID, maxVersions, activeDBClient)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ProtectedKVStore_UpdateMaxKeyVersionsByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateMaxKeyVersionsByID'
+type ProtectedKVStore_UpdateMaxKeyVersionsByID_Call struct {
+	*mock.Call
+}
+
+// UpdateMaxKeyVersionsByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - recordID string
+//   - maxVersions *int
+//   - activeDBClient db.Database
+func (_e *ProtectedKVStore_Expecter) UpdateMaxKeyVersionsByID(ctx interface{}, recordID interface{}, maxVersions interface{}, activeDBClient interface{}) *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call {
+	return &ProtectedKVStore_UpdateMaxKeyVersionsByID_Call{Call: _e.mock.On("UpdateMaxKeyVersionsByID", ctx, recordID, maxVersions, activeDBClient)}
+}
+
+func (_c *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call) Run(run func(ctx context.Context, recordID string, maxVersions *int, activeDBClient db.Database)) *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 *int
+		if args[2] != nil {
+			arg2 = args[2].(*int)
+		}
+		var arg3 db.Database
+		if args[3] != nil {
+			arg3 = args[3].(db.Database)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call) Return(record models.Record, err error) *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call {
+	_c.Call.Return(record, err)
+	return _c
+}
+
+func (_c *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call) RunAndReturn(run func(ctx context.Context, recordID string, maxVersions *int, activeDBClient db.Database) (models.Record, error)) *ProtectedKVStore_UpdateMaxKeyVersionsByID_Call {
 	_c.Call.Return(run)
 	return _c
 }

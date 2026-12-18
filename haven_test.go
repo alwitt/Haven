@@ -528,3 +528,164 @@ func TestProtectedKVStoreRenameKey(t *testing.T) {
 		assert.ErrorAs(err, &goutils.NotFoundError{})
 	}
 }
+
+// TestProtectedKVStoreByRecordID verifies that a key can be found, written, limited, renamed
+// and deleted through its record ID, that the record ID still finds the key after a rename,
+// and that writing a value by record ID never creates a key.
+func TestProtectedKVStoreByRecordID(t *testing.T) {
+	assert := assert.New(t)
+	log.SetLevel(log.DebugLevel)
+
+	ctx := context.Background()
+
+	testDB := fmt.Sprintf("/tmp/haven_ut_%s.db", ulid.Make().String())
+	setupClient, err := db.NewConnection(db.GetSqliteDialector(testDB), logger.Error)
+	assert.Nil(err)
+	assert.Nil(setupClient.RunSQLInTransaction(ctx, db.DefineTables))
+
+	certFile, err := filepath.Abs("./test/certs/user-intermediate.crt")
+	assert.Nil(err)
+	keyFile, err := filepath.Abs("./test/certs/user-intermediate.key")
+	assert.Nil(err)
+
+	storeParams := haven.ProtectedKVStoreParams{
+		DBDialector:        db.GetSqliteDialector(testDB),
+		DBLogLevel:         logger.Error,
+		PrimaryRSACertFile: certFile,
+		PrimaryRSAKeyFile:  keyFile,
+		KeyCacheTTL:        time.Minute,
+	}
+
+	runner, _, err := haven.NewMaintenanceRunner(ctx, storeParams, 0)
+	assert.Nil(err)
+	assert.Nil(runner.Initialize(ctx))
+
+	kvStore, dbClient, err := haven.NewProtectedKVStore(ctx, storeParams)
+	assert.Nil(err)
+
+	values := map[string][]byte{}
+
+	// keptVersions the IDs of a key's versions, found by record ID, after checking each one
+	// still decrypts
+	keptVersions := func(recordID string) []string {
+		_, versions, err := kvStore.ListKeyVersionsByID(ctx, recordID, nil)
+		assert.Nil(err)
+
+		kept := []string{}
+		for _, version := range versions {
+			kept = append(kept, version.ID)
+
+			plainText, err := kvStore.GetValueOfKeyAtVersion(ctx, version, nil)
+			assert.Nil(err)
+			assert.Equal(values[version.ID], plainText)
+		}
+		return kept
+	}
+
+	// countKeys how many keys the store holds
+	countKeys := func() int {
+		var records []models.Record
+		assert.Nil(dbClient.UseDatabaseInTransaction(
+			ctx, func(ctx context.Context, tx db.Database) error {
+				var err error
+				records, err = tx.ListRecords(ctx, db.RecordQueryFilter{})
+				return err
+			},
+		))
+		return len(records)
+	}
+
+	oldKey := uuid.NewString()
+	newKey := uuid.NewString()
+
+	firstValue := []byte(uuid.NewString())
+	original, firstVersion, err := kvStore.RecordKeyValue(
+		ctx, oldKey, firstValue, time.Now(), nil, nil,
+	)
+	assert.Nil(err)
+	values[firstVersion.ID] = firstValue
+	recordID := original.ID
+	written := []string{firstVersion.ID}
+
+	// Case 0: a key renamed by name is still found by its record ID
+	{
+		_, err := kvStore.RenameKey(ctx, oldKey, newKey, nil)
+		assert.Nil(err)
+
+		found, err := kvStore.GetKeyByID(ctx, recordID, nil)
+		assert.Nil(err)
+		assert.Equal(recordID, found.ID)
+		assert.Equal(newKey, found.Name)
+	}
+
+	// Case 1: a value recorded by record ID extends the same key, and every version decrypts
+	{
+		value := []byte(uuid.NewString())
+		entry, version, err := kvStore.RecordKeyValueByID(
+			ctx, recordID, value, time.Now(), nil, nil,
+		)
+		assert.Nil(err)
+		values[version.ID] = value
+		written = append(written, version.ID)
+
+		assert.Equal(recordID, entry.ID)
+		assert.Equal(newKey, entry.Name)
+		assert.ElementsMatch(written, keptVersions(recordID))
+	}
+
+	// Case 2: a limit set by record ID prunes at once, down to the newest version
+	{
+		one := 1
+		updated, err := kvStore.UpdateMaxKeyVersionsByID(ctx, recordID, &one, nil)
+		assert.Nil(err)
+		if assert.NotNil(updated.MaxVersions) {
+			assert.Equal(1, *updated.MaxVersions)
+		}
+		assert.ElementsMatch(written[1:], keptVersions(recordID))
+	}
+
+	// Case 3: a name already in use is refused by record ID, and a free one is taken
+	{
+		otherKey := uuid.NewString()
+		_, _, err := kvStore.RecordKeyValue(
+			ctx, otherKey, []byte(uuid.NewString()), time.Now(), nil, nil,
+		)
+		assert.Nil(err)
+
+		_, err = kvStore.RenameKeyByID(ctx, recordID, otherKey, nil)
+		assert.ErrorAs(err, &models.KVStoreError{})
+		assert.ErrorAs(err, &goutils.ConsistencyError{})
+
+		renamed, err := kvStore.RenameKeyByID(ctx, recordID, oldKey, nil)
+		assert.Nil(err)
+		assert.Equal(recordID, renamed.ID)
+		assert.Equal(oldKey, renamed.Name)
+		assert.ElementsMatch(written[1:], keptVersions(recordID))
+	}
+
+	// Case 4: a key deleted by record ID is gone, by record ID and by name
+	{
+		assert.Nil(kvStore.DeleteKeyByID(ctx, recordID, nil))
+
+		_, err := kvStore.GetKeyByID(ctx, recordID, nil)
+		assert.ErrorAs(err, &models.KVStoreError{})
+		assert.ErrorAs(err, &goutils.NotFoundError{})
+
+		_, err = kvStore.GetKey(ctx, oldKey, nil)
+		assert.ErrorAs(err, &goutils.NotFoundError{})
+	}
+
+	// Case 5: recording a value by record ID creates no key. The ID of the key just deleted
+	// matches none, and neither does one never used.
+	for _, unknown := range []string{recordID, uuid.NewString()} {
+		before := countKeys()
+
+		_, _, err := kvStore.RecordKeyValueByID(
+			ctx, unknown, []byte(uuid.NewString()), time.Now(), nil, nil,
+		)
+		assert.ErrorAs(err, &models.KVStoreError{})
+		assert.ErrorAs(err, &goutils.NotFoundError{})
+
+		assert.Equal(before, countKeys())
+	}
+}

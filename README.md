@@ -226,6 +226,27 @@ if errors.As(err, &taken) {
 Renaming a key to the name it already has does nothing. Each rename is audited with the old
 and new names. See [DESIGN §9.4](DESIGN.md#94-renaming-a-record).
 
+### Finding a key by its record ID
+
+A key's name can change, and its record ID cannot. Keep the ID if you need to find the key
+after a rename. `GetKeyByID` finds a key by record ID, and each call that takes a key name
+has a `...ByID` twin:
+
+```go
+entry, _, err := kvStore.RecordKeyValue(ctx, "api-token", token, time.Now(), nil, nil)
+recordID := entry.ID
+
+_, err = kvStore.RenameKey(ctx, "api-token", "billing-api-token", nil)
+
+// The ID still finds the key
+_, versions, err := kvStore.ListKeyVersionsByID(ctx, recordID, nil)
+_, _, err = kvStore.RecordKeyValueByID(ctx, recordID, newToken, time.Now(), nil, nil)
+```
+
+`RecordKeyValueByID` only writes to a key that exists. An ID that matches no key fails with
+a `goutils.NotFoundError` instead of creating a key, since a new key has no ID yet. See
+[DESIGN §9.5](DESIGN.md#95-finding-a-key-by-record-id).
+
 ### Composing with your own transaction
 
 Every `store` method takes a trailing `activeDBClient`. Passing `nil` means "open your own

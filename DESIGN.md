@@ -822,11 +822,13 @@ change in §3.4 matters.
 ## 9. KV store semantics
 
 `store.ProtectedKVStore` is the steady-state API. Every method takes an optional
-`activeDBClient` (§2.2).
+`activeDBClient` (§2.2). Each method that takes a `key` finds it by name, and has a `…ByID`
+twin that takes the key's record ID instead (§9.5).
 
 | Method | Behaviour |
 |---|---|
 | `RecordKeyValue(ctx, key, value, timestamp, maxVersions, …)` | Append a new version for `key`, creating the record if absent. A non-`nil` `maxVersions` sets the key's version limit (§9.3). Returns the record and the new version. |
+| `GetKey(ctx, key, …)` | The key's record. |
 | `ListKeyVersions(ctx, key, …)` | The record and all its versions, newest first. |
 | `GetValueOfKeyAtVersionID(ctx, versionID, …)` | Fetch a version by ID and decrypt it. |
 | `GetValueOfKeyAtVersion(ctx, versionEntry, …)` | Decrypt an already-fetched version. No database access. |
@@ -844,7 +846,9 @@ change in §3.4 matters.
    record does not exist yet and must be created. Any other error is a genuine failure and
    aborts the write. (Treating every lookup error as not-found turns a transient SQL
    failure into a duplicate-name insert attempt.) A new record is created with the
-   `maxVersions` given.
+   `maxVersions` given. `RecordKeyValueByID` looks the record up by ID instead, and treats a
+   `NotFoundError` as a failure like any other: a new key has no ID yet, so there is nothing
+   to create (§9.5).
 3. If the record already exists and `maxVersions` is set and differs from its limit, change
    the limit (§9.3). This happens **before** the insert, so the new version is written
    under the limit the caller asked for.
@@ -907,7 +911,7 @@ Both enforcing calls share one helper, and it follows these rules:
 `UpdateRecordVersionLimits` deletes record data, so it sits behind the §8.1 guard with the
 other record writes. Nothing is pruned while a maintenance action owns the system.
 
-`store` exposes the limit by key name, in two places:
+`store` exposes the limit in two places, each by key name or by record ID (§9.5):
 
 - **`RecordKeyValue(…, maxVersions, …)`.** `nil` leaves the key's limit as it is, so a new
   key keeps every version. A new key is created with the limit given. On an existing key,
@@ -921,8 +925,7 @@ Lowering a limit through `RecordKeyValue` can log two prune events in one write:
 the limit changes, and one when the new version takes the count past it again. Both are
 accurate records of what was removed.
 
-Both store calls stand on `db.Database.UpdateRecordVersionLimits`, which stays available
-through the `db.Client` (§2.2) for a caller that holds a record ID rather than a key name.
+Both store calls, and their `…ByID` twins, stand on `db.Database.UpdateRecordVersionLimits`.
 
 Each prune writes one `PRUNE_RECORD_VERSIONS` audit event naming the record and listing
 every version it removed, oldest first. Each change to a limit writes
@@ -956,9 +959,39 @@ Each rename writes a `RENAME_RECORD` audit event with the record ID and the old 
 names. Earlier events keep the name the record had when they were written; this event is
 what links the two.
 
-`store` exposes the rename by key name as `RenameKey(ctx, key, newKey, …)`. It stands on
-`db.Database.UpdateRecordName`, which stays available through the `db.Client` (§2.2) for a
-caller that holds a record ID rather than a key name.
+`store` exposes the rename by key name as `RenameKey(ctx, key, newKey, …)`, and by record ID
+as `RenameKeyByID(ctx, recordID, newKey, …)` (§9.5). Both stand on
+`db.Database.UpdateRecordName`.
+
+### 9.5 Finding a key by record ID
+
+A key's name can change (§9.4), and its record ID cannot. An application that keeps the ID
+can still find the key after a rename. So each `store` call that finds a key by name has a
+twin that finds it by record ID:
+
+| By name | By record ID |
+|---|---|
+| `GetKey` | `GetKeyByID` |
+| `RecordKeyValue` | `RecordKeyValueByID` |
+| `ListKeyVersions` | `ListKeyVersionsByID` |
+| `DeleteKey` | `DeleteKeyByID` |
+| `UpdateMaxKeyVersions` | `UpdateMaxKeyVersionsByID` |
+| `RenameKey` | `RenameKeyByID` |
+
+The twins are separate calls, not one call that takes either. A name is free-form text, so
+it can look exactly like another key's ID. A call that tried a string first as an ID and
+then as a name could act on the wrong key. A separate call says which one the caller means.
+
+The rules:
+
+- **A twin does what its name call does.** Each pair shares one body. The only difference is
+  how it reads the record: `db.Database.GetRecord` by ID, `GetRecordByName` by name.
+- **`RecordKeyValueByID` never creates a key.** A new key has no record ID until it is
+  created, so an ID that matches no key is a failure, not a request for a new key.
+- **An unknown record ID is a `goutils.NotFoundError`**, the same as an unknown name, inside
+  the store's `models.KVStoreError` (§11). The ID of a deleted key is unknown.
+- **The new name in `RenameKeyByID` is still a name.** Only the key being renamed is found
+  by ID.
 
 ---
 
@@ -1161,6 +1194,7 @@ and would otherwise be easy to write in a form that always passes:
 | 9. KV store semantics | Built |
 | 9.3 Bounded version history | Built — `RecordKeyValue` and `UpdateMaxKeyVersions` on `store`, `UpdateRecordVersionLimits` on `db.Database` |
 | 9.4 Renaming a record | Built — `RenameKey` on `store`, `UpdateRecordName` on `db.Database` |
+| 9.5 Finding a key by record ID | Built — `GetKey`, and a `…ByID` twin of each `store` call that takes a key |
 | 10. Audit log | Built |
 | 11. Error taxonomy | Built |
 | 12. Persistence and deployment | Built; the migration for `records.max_versions` (§9.3) is not yet generated |

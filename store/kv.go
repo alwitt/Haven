@@ -14,7 +14,13 @@ import (
 	"github.com/apex/log"
 )
 
-// ProtectedKVStore protected key store record KVs after encrypting value
+/*
+ProtectedKVStore protected key store record KVs after encrypting value
+
+A call that acts on one key finds it by name. Each such call has a ...ByID twin, which finds
+the key by its record ID instead. A record ID stays the same when the key is renamed, and a
+name does not, so an application that keeps the ID can still find the key after a rename.
+*/
 type ProtectedKVStore interface {
 	/*
 		RecordKeyValue record a key value pair
@@ -43,6 +49,52 @@ type ProtectedKVStore interface {
 	) (models.Record, models.RecordVersion, error)
 
 	/*
+		RecordKeyValueByID record a value for a key found by its record ID
+
+		It works as RecordKeyValue does, except that it never creates a key. A new key has no
+		record ID yet, so a record ID that matches no key fails with a goutils.NotFoundError.
+
+			@param ctx context.Context - execution context
+			@param recordID string - the key's record ID
+			@param value []byte - value
+			@param timestamp time.Time - record timestamp
+			@param maxVersions *int - the most versions the key keeps; nil leaves the limit as
+			    it is. When set, it must be at least 1.
+			@param activeDBClient Database - existing database transaction
+			@returns the record and record version entry
+	*/
+	RecordKeyValueByID(
+		ctx context.Context,
+		recordID string,
+		value []byte,
+		timestamp time.Time,
+		maxVersions *int,
+		activeDBClient db.Database,
+	) (models.Record, models.RecordVersion, error)
+
+	/*
+		GetKey find a key by name
+
+			@param ctx context.Context - execution context
+			@param key string - key
+			@param activeDBClient Database - existing database transaction
+			@returns the key's record
+	*/
+	GetKey(ctx context.Context, key string, activeDBClient db.Database) (models.Record, error)
+
+	/*
+		GetKeyByID find a key by its record ID
+
+			@param ctx context.Context - execution context
+			@param recordID string - the key's record ID
+			@param activeDBClient Database - existing database transaction
+			@returns the key's record
+	*/
+	GetKeyByID(
+		ctx context.Context, recordID string, activeDBClient db.Database,
+	) (models.Record, error)
+
+	/*
 		ListKeyVersions list the versions of a key
 
 			@param ctx context.Context - execution context
@@ -52,6 +104,18 @@ type ProtectedKVStore interface {
 	*/
 	ListKeyVersions(
 		ctx context.Context, key string, activeDBClient db.Database,
+	) (models.Record, []models.RecordVersion, error)
+
+	/*
+		ListKeyVersionsByID list the versions of a key found by its record ID
+
+			@param ctx context.Context - execution context
+			@param recordID string - the key's record ID
+			@param activeDBClient Database - existing database transaction
+			@returns the record and its associated versions
+	*/
+	ListKeyVersionsByID(
+		ctx context.Context, recordID string, activeDBClient db.Database,
 	) (models.Record, []models.RecordVersion, error)
 
 	/*
@@ -88,6 +152,15 @@ type ProtectedKVStore interface {
 	DeleteKey(ctx context.Context, key string, activeDBClient db.Database) error
 
 	/*
+		DeleteKeyByID delete a key, found by its record ID, from storage
+
+			@param ctx context.Context - execution context
+			@param recordID string - the key's record ID
+			@param activeDBClient Database - existing database transaction
+	*/
+	DeleteKeyByID(ctx context.Context, recordID string, activeDBClient db.Database) error
+
+	/*
 		UpdateMaxKeyVersions change the most versions a key keeps
 
 		The new limit is enforced at once: if the key holds more versions than it allows, the
@@ -102,6 +175,23 @@ type ProtectedKVStore interface {
 	*/
 	UpdateMaxKeyVersions(
 		ctx context.Context, key string, maxVersions *int, activeDBClient db.Database,
+	) (models.Record, error)
+
+	/*
+		UpdateMaxKeyVersionsByID change the most versions a key, found by its record ID, keeps
+
+		The new limit is enforced at once: if the key holds more versions than it allows, the
+		oldest are pruned.
+
+			@param ctx context.Context - execution context
+			@param recordID string - the key's record ID
+			@param maxVersions *int - the most versions the key keeps; nil removes the limit.
+			    When set, it must be at least 1.
+			@param activeDBClient Database - existing database transaction
+			@returns the updated record
+	*/
+	UpdateMaxKeyVersionsByID(
+		ctx context.Context, recordID string, maxVersions *int, activeDBClient db.Database,
 	) (models.Record, error)
 
 	/*
@@ -120,6 +210,60 @@ type ProtectedKVStore interface {
 	RenameKey(
 		ctx context.Context, key string, newKey string, activeDBClient db.Database,
 	) (models.Record, error)
+
+	/*
+		RenameKeyByID give a key, found by its record ID, a new name
+
+		The key keeps its record ID, its version limit and every version, and each version
+		still decrypts. Renaming a key to the name it already has changes nothing. A name
+		already in use by another key fails with a goutils.ConsistencyError.
+
+			@param ctx context.Context - execution context
+			@param recordID string - the key's record ID
+			@param newKey string - the key's new name
+			@param activeDBClient Database - existing database transaction
+			@returns the updated record
+	*/
+	RenameKeyByID(
+		ctx context.Context, recordID string, newKey string, activeDBClient db.Database,
+	) (models.Record, error)
+}
+
+// keyLookup how a store call finds the key it acts on: by name, or by record ID
+//
+// Each call and its ...ByID twin share one body, which takes a keyLookup, so the two cannot
+// drift apart.
+type keyLookup struct {
+	// value the key name, or the key's record ID when byID is set
+	value string
+	// byID whether value is a record ID
+	byID bool
+}
+
+// byName find a key by its name
+func byName(key string) keyLookup {
+	return keyLookup{value: key}
+}
+
+// byRecordID find a key by its record ID
+func byRecordID(recordID string) keyLookup {
+	return keyLookup{value: recordID, byID: true}
+}
+
+// String name the key in messages, the way the caller named it
+func (k keyLookup) String() string {
+	if k.byID {
+		return fmt.Sprintf("key with record ID %s", k.value)
+	}
+	return fmt.Sprintf("key '%s'", k.value)
+}
+
+// find read the key's record in the given transaction
+func (k keyLookup) find(ctx context.Context, dbClient db.Database) (models.Record, error) {
+	if k.byID {
+		return dbClient.GetRecord(ctx, k.value)
+	}
+	return dbClient.GetRecordByName(ctx, k.value)
 }
 
 // protectedKVStore implements ProtectedKVStore
@@ -233,13 +377,56 @@ func (s *protectedKVStore) RecordKeyValue(
 	maxVersions *int,
 	activeDBClient db.Database,
 ) (models.Record, models.RecordVersion, error) {
+	return s.recordKeyValue(ctx, byName(key), value, timestamp, maxVersions, activeDBClient)
+}
+
+/*
+RecordKeyValueByID record a value for a key found by its record ID
+
+It works as RecordKeyValue does, except that it never creates a key. A new key has no record
+ID yet, so a record ID that matches no key fails with a goutils.NotFoundError.
+
+	@param ctx context.Context - execution context
+	@param recordID string - the key's record ID
+	@param value []byte - value
+	@param timestamp time.Time - record timestamp
+	@param maxVersions *int - the most versions the key keeps; nil leaves the limit as it
+	    is. When set, it must be at least 1.
+	@param activeDBClient Database - existing database transaction
+	@returns the record and record version entry
+*/
+func (s *protectedKVStore) RecordKeyValueByID(
+	ctx context.Context,
+	recordID string,
+	value []byte,
+	timestamp time.Time,
+	maxVersions *int,
+	activeDBClient db.Database,
+) (models.Record, models.RecordVersion, error) {
+	return s.recordKeyValue(
+		ctx, byRecordID(recordID), value, timestamp, maxVersions, activeDBClient,
+	)
+}
+
+// recordKeyValue record a value for the key a lookup finds
+//
+// A key found by name is created when it does not exist yet. A key found by record ID is
+// not, since a new key has no record ID yet.
+func (s *protectedKVStore) recordKeyValue(
+	ctx context.Context,
+	lookup keyLookup,
+	value []byte,
+	timestamp time.Time,
+	maxVersions *int,
+	activeDBClient db.Database,
+) (models.Record, models.RecordVersion, error) {
 	var recordEntry models.Record
 	var versionEntry models.RecordVersion
 
 	// The AEAD cannot seal an empty message, so refuse before touching the database
 	if len(value) == 0 {
 		return models.Record{}, models.RecordVersion{}, models.NewKVStoreError(
-			fmt.Sprintf("value for key '%s' is empty", key), nil, true,
+			fmt.Sprintf("value for %s is empty", lookup), nil, true,
 		)
 	}
 
@@ -248,16 +435,16 @@ func (s *protectedKVStore) RecordKeyValue(
 			var err error
 
 			// Prepare data record
-			recordEntry, err = dbClient.GetRecordByName(dbCtx, key)
+			recordEntry, err = lookup.find(dbCtx, dbClient)
 			if err != nil {
 				var notFound goutils.NotFoundError
-				if !errors.As(err, &notFound) {
+				if lookup.byID || !errors.As(err, &notFound) {
 					return goutils.NewPersistenceError(
-						fmt.Sprintf("failed to fetch record '%s'", key), err, true,
+						fmt.Sprintf("failed to fetch %s", lookup), err, true,
 					)
 				}
 				// Make a new record
-				recordEntry, err = dbClient.DefineNewRecord(dbCtx, key, maxVersions)
+				recordEntry, err = dbClient.DefineNewRecord(dbCtx, lookup.value, maxVersions)
 				if err != nil {
 					return goutils.NewPersistenceError("failed to define new data record", err, true)
 				}
@@ -269,7 +456,7 @@ func (s *protectedKVStore) RecordKeyValue(
 				)
 				if err != nil {
 					return goutils.NewPersistenceError(
-						fmt.Sprintf("failed to change version limit of key '%s'", key), err, true,
+						fmt.Sprintf("failed to change version limit of %s", lookup), err, true,
 					)
 				}
 			}
@@ -301,10 +488,62 @@ func (s *protectedKVStore) RecordKeyValue(
 	); dbErr != nil {
 		return models.Record{},
 			models.RecordVersion{},
-			models.NewKVStoreError(fmt.Sprintf("failed to record key '%s'", key), dbErr, true)
+			models.NewKVStoreError(fmt.Sprintf("failed to record %s", lookup), dbErr, true)
 	}
 
 	return recordEntry, versionEntry, nil
+}
+
+/*
+GetKey find a key by name
+
+	@param ctx context.Context - execution context
+	@param key string - key
+	@param activeDBClient Database - existing database transaction
+	@returns the key's record
+*/
+func (s *protectedKVStore) GetKey(
+	ctx context.Context, key string, activeDBClient db.Database,
+) (models.Record, error) {
+	return s.getKey(ctx, byName(key), activeDBClient)
+}
+
+/*
+GetKeyByID find a key by its record ID
+
+	@param ctx context.Context - execution context
+	@param recordID string - the key's record ID
+	@param activeDBClient Database - existing database transaction
+	@returns the key's record
+*/
+func (s *protectedKVStore) GetKeyByID(
+	ctx context.Context, recordID string, activeDBClient db.Database,
+) (models.Record, error) {
+	return s.getKey(ctx, byRecordID(recordID), activeDBClient)
+}
+
+// getKey find the record of the key a lookup finds
+func (s *protectedKVStore) getKey(
+	ctx context.Context, lookup keyLookup, activeDBClient db.Database,
+) (models.Record, error) {
+	var recordEntry models.Record
+
+	if dbErr := db.ActiveSessionWrapper(
+		ctx, activeDBClient, s.persistence, func(dbCtx context.Context, dbClient db.Database) error {
+			var err error
+			recordEntry, err = lookup.find(dbCtx, dbClient)
+			if err != nil {
+				return goutils.NewPersistenceError(fmt.Sprintf("failed to find %s", lookup), err, true)
+			}
+			return nil
+		},
+	); dbErr != nil {
+		return models.Record{}, models.NewKVStoreError(
+			fmt.Sprintf("failed to get %s", lookup), dbErr, true,
+		)
+	}
+
+	return recordEntry, nil
 }
 
 /*
@@ -318,6 +557,27 @@ ListKeyVersions list the versions of a key
 func (s *protectedKVStore) ListKeyVersions(
 	ctx context.Context, key string, activeDBClient db.Database,
 ) (models.Record, []models.RecordVersion, error) {
+	return s.listKeyVersions(ctx, byName(key), activeDBClient)
+}
+
+/*
+ListKeyVersionsByID list the versions of a key found by its record ID
+
+	@param ctx context.Context - execution context
+	@param recordID string - the key's record ID
+	@param activeDBClient Database - existing database transaction
+	@returns the record and its associated versions
+*/
+func (s *protectedKVStore) ListKeyVersionsByID(
+	ctx context.Context, recordID string, activeDBClient db.Database,
+) (models.Record, []models.RecordVersion, error) {
+	return s.listKeyVersions(ctx, byRecordID(recordID), activeDBClient)
+}
+
+// listKeyVersions list the versions of the key a lookup finds
+func (s *protectedKVStore) listKeyVersions(
+	ctx context.Context, lookup keyLookup, activeDBClient db.Database,
+) (models.Record, []models.RecordVersion, error) {
 	var recordEntry models.Record
 	var versionEntries []models.RecordVersion
 
@@ -326,9 +586,9 @@ func (s *protectedKVStore) ListKeyVersions(
 			var err error
 
 			// Prepare data record
-			recordEntry, err = dbClient.GetRecordByName(dbCtx, key)
+			recordEntry, err = lookup.find(dbCtx, dbClient)
 			if err != nil {
-				return goutils.NewPersistenceError(fmt.Sprintf("failed to find key '%s'", key), err, true)
+				return goutils.NewPersistenceError(fmt.Sprintf("failed to find %s", lookup), err, true)
 			}
 
 			versionEntries, err = dbClient.ListVersionsOfOneRecord(
@@ -344,7 +604,7 @@ func (s *protectedKVStore) ListKeyVersions(
 		},
 	); dbErr != nil {
 		return models.Record{}, nil, models.NewKVStoreError(
-			fmt.Sprintf("failed to list key '%s' versions", key), dbErr, true,
+			fmt.Sprintf("failed to list versions of %s", lookup), dbErr, true,
 		)
 	}
 
@@ -432,24 +692,44 @@ DeleteKey delete a key from storage
 func (s *protectedKVStore) DeleteKey(
 	ctx context.Context, key string, activeDBClient db.Database,
 ) error {
+	return s.deleteKey(ctx, byName(key), activeDBClient)
+}
+
+/*
+DeleteKeyByID delete a key, found by its record ID, from storage
+
+	@param ctx context.Context - execution context
+	@param recordID string - the key's record ID
+	@param activeDBClient Database - existing database transaction
+*/
+func (s *protectedKVStore) DeleteKeyByID(
+	ctx context.Context, recordID string, activeDBClient db.Database,
+) error {
+	return s.deleteKey(ctx, byRecordID(recordID), activeDBClient)
+}
+
+// deleteKey delete the key a lookup finds, and every version of it
+func (s *protectedKVStore) deleteKey(
+	ctx context.Context, lookup keyLookup, activeDBClient db.Database,
+) error {
 	if dbErr := db.ActiveSessionWrapper(
 		ctx, activeDBClient, s.persistence, func(dbCtx context.Context, dbClient db.Database) error {
 			// Prepare data record
-			recordEntry, err := dbClient.GetRecordByName(dbCtx, key)
+			recordEntry, err := lookup.find(dbCtx, dbClient)
 			if err != nil {
-				return goutils.NewPersistenceError(fmt.Sprintf("failed to find key '%s'", key), err, true)
+				return goutils.NewPersistenceError(fmt.Sprintf("failed to find %s", lookup), err, true)
 			}
 
 			if err := dbClient.DeleteRecord(dbCtx, recordEntry.ID); err != nil {
 				return goutils.NewPersistenceError(
-					fmt.Sprintf("failed to delete key '%s'", key), err, true,
+					fmt.Sprintf("failed to delete %s", lookup), err, true,
 				)
 			}
 			return nil
 		},
 	); dbErr != nil {
 		return models.NewKVStoreError(
-			fmt.Sprintf("failed to delete key '%s' versions", key), dbErr, true,
+			fmt.Sprintf("failed to delete %s and its versions", lookup), dbErr, true,
 		)
 	}
 
@@ -472,28 +752,54 @@ are pruned.
 func (s *protectedKVStore) UpdateMaxKeyVersions(
 	ctx context.Context, key string, maxVersions *int, activeDBClient db.Database,
 ) (models.Record, error) {
+	return s.updateMaxKeyVersions(ctx, byName(key), maxVersions, activeDBClient)
+}
+
+/*
+UpdateMaxKeyVersionsByID change the most versions a key, found by its record ID, keeps
+
+The new limit is enforced at once: if the key holds more versions than it allows, the oldest
+are pruned.
+
+	@param ctx context.Context - execution context
+	@param recordID string - the key's record ID
+	@param maxVersions *int - the most versions the key keeps; nil removes the limit. When
+	    set, it must be at least 1.
+	@param activeDBClient Database - existing database transaction
+	@returns the updated record
+*/
+func (s *protectedKVStore) UpdateMaxKeyVersionsByID(
+	ctx context.Context, recordID string, maxVersions *int, activeDBClient db.Database,
+) (models.Record, error) {
+	return s.updateMaxKeyVersions(ctx, byRecordID(recordID), maxVersions, activeDBClient)
+}
+
+// updateMaxKeyVersions change the most versions the key a lookup finds keeps
+func (s *protectedKVStore) updateMaxKeyVersions(
+	ctx context.Context, lookup keyLookup, maxVersions *int, activeDBClient db.Database,
+) (models.Record, error) {
 	var recordEntry models.Record
 
 	if dbErr := db.ActiveSessionWrapper(
 		ctx, activeDBClient, s.persistence, func(dbCtx context.Context, dbClient db.Database) error {
 			var err error
 
-			recordEntry, err = dbClient.GetRecordByName(dbCtx, key)
+			recordEntry, err = lookup.find(dbCtx, dbClient)
 			if err != nil {
-				return goutils.NewPersistenceError(fmt.Sprintf("failed to find key '%s'", key), err, true)
+				return goutils.NewPersistenceError(fmt.Sprintf("failed to find %s", lookup), err, true)
 			}
 
 			recordEntry, err = dbClient.UpdateRecordVersionLimits(dbCtx, recordEntry.ID, maxVersions)
 			if err != nil {
 				return goutils.NewPersistenceError(
-					fmt.Sprintf("failed to change version limit of key '%s'", key), err, true,
+					fmt.Sprintf("failed to change version limit of %s", lookup), err, true,
 				)
 			}
 			return nil
 		},
 	); dbErr != nil {
 		return models.Record{}, models.NewKVStoreError(
-			fmt.Sprintf("failed to update key '%s' version limit", key), dbErr, true,
+			fmt.Sprintf("failed to update version limit of %s", lookup), dbErr, true,
 		)
 	}
 
@@ -516,28 +822,54 @@ by another key fails with a goutils.ConsistencyError.
 func (s *protectedKVStore) RenameKey(
 	ctx context.Context, key string, newKey string, activeDBClient db.Database,
 ) (models.Record, error) {
+	return s.renameKey(ctx, byName(key), newKey, activeDBClient)
+}
+
+/*
+RenameKeyByID give a key, found by its record ID, a new name
+
+The key keeps its record ID, its version limit and every version, and each version still
+decrypts. Renaming a key to the name it already has changes nothing. A name already in use
+by another key fails with a goutils.ConsistencyError.
+
+	@param ctx context.Context - execution context
+	@param recordID string - the key's record ID
+	@param newKey string - the key's new name
+	@param activeDBClient Database - existing database transaction
+	@returns the updated record
+*/
+func (s *protectedKVStore) RenameKeyByID(
+	ctx context.Context, recordID string, newKey string, activeDBClient db.Database,
+) (models.Record, error) {
+	return s.renameKey(ctx, byRecordID(recordID), newKey, activeDBClient)
+}
+
+// renameKey give the key a lookup finds a new name
+func (s *protectedKVStore) renameKey(
+	ctx context.Context, lookup keyLookup, newKey string, activeDBClient db.Database,
+) (models.Record, error) {
 	var recordEntry models.Record
 
 	if dbErr := db.ActiveSessionWrapper(
 		ctx, activeDBClient, s.persistence, func(dbCtx context.Context, dbClient db.Database) error {
 			var err error
 
-			recordEntry, err = dbClient.GetRecordByName(dbCtx, key)
+			recordEntry, err = lookup.find(dbCtx, dbClient)
 			if err != nil {
-				return goutils.NewPersistenceError(fmt.Sprintf("failed to find key '%s'", key), err, true)
+				return goutils.NewPersistenceError(fmt.Sprintf("failed to find %s", lookup), err, true)
 			}
 
 			recordEntry, err = dbClient.UpdateRecordName(dbCtx, recordEntry.ID, newKey)
 			if err != nil {
 				return goutils.NewPersistenceError(
-					fmt.Sprintf("failed to rename key '%s' to '%s'", key, newKey), err, true,
+					fmt.Sprintf("failed to rename %s to '%s'", lookup, newKey), err, true,
 				)
 			}
 			return nil
 		},
 	); dbErr != nil {
 		return models.Record{}, models.NewKVStoreError(
-			fmt.Sprintf("failed to rename key '%s'", key), dbErr, true,
+			fmt.Sprintf("failed to rename %s", lookup), dbErr, true,
 		)
 	}
 
